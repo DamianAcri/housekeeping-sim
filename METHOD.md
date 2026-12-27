@@ -1,5 +1,17 @@
 # Experiment notes
 
+## Reading the film
+
+The [45-second film](media/study.mp4) uses saved poses and physical samples. The playback speed varies by shot. The lower progress bar tracks the film. Times beside the experiment labels refer to the simulation.
+
+| Film time | What to look for |
+| --- | --- |
+| 00–05 s | The gripper closes on the hanging swatch. Orange dots mark loaded contacts. |
+| 05–16 s | In room case 2 the base pivots into the doorway and the arm approaches each yellow target. The [full route](media/route.gif) also shows the return. |
+| 16–24 s | On a separate bench, the preparation rail disengages. The jaws lift the cloth, hold it and open. The readout shows the combined vertical jaw force at the displayed step. |
+| 24–32 s | Two synchronized reference runs differ in mesh spacing. The wire overlay follows the recorded cloth vertices. |
+| 32–45 s | The plot accumulates jaw impulse over the last 150 physics steps of the reference hold. |
+
 ## What the agents control
 
 The controller runs once per control interval. It receives a timestamped observation and returns a command. The environment checks the command, advances the state and records events. The evaluator reads additional state to decide whether the task succeeded. The camera has no effect on either loop.
@@ -23,7 +35,9 @@ The evaluator checks the tool at control boundaries. The replay stores fewer pos
 
 **Hypothesis.** Halving the mesh spacing will preserve the grasp decision for a fixed gripper and motion. The observable is whether the marked region stays raised with pressure on both pads and limited slip after the preparation support comes off.
 
-The coarse study crossed three jaw widths, two lift durations and three triangulations. The seven refinements were selected around the task decision boundary and from representative outcomes. Matching case numbers in the two groups identify the same settings apart from mesh spacing.
+The coarse study crossed three jaw widths, two lift durations and three triangulations. For refinement I selected the late release, its neighbors differing in one factor and a representative successful case. Matching case numbers in the two groups identify the same settings apart from mesh spacing.
+
+The film shows a separate reference check at both resolutions. I verified that the two saved command streams were byte-for-byte identical and that only the mesh spacing changed in the resolved scenarios. This demonstration is separate from the seven matched comparisons in the table.
 
 | Group | Runs completed | Held | Held and released |
 | --- | ---: | ---: | ---: |
@@ -34,7 +48,9 @@ All 25 executions passed the recorded geometry checks. All seven matched grasp d
 
 ## Vertical impulse
 
-The reference run has no obstacle reaction or preparation support in the measurement window. With positive Z up, the two estimates of upward jaw impulse should agree within the study tolerance.
+The reference run has no obstacle reaction or preparation support in the measurement window. With positive Z up, I tested whether the two estimates of jaw impulse differed by at most 20% of the gravitational impulse. This sets the tolerance using the known weight and elapsed time.
+
+The measured mass is approximately 0.036 kg. Over 0.25 s the weight contributes 0.08829 N·s downward. The change in vertical momentum is about +0.00382 N·s. The jaws therefore need to supply approximately 0.09211 N·s upward.
 
 ```text
 required = mass × (v_end − v_start) + mass × 9.81 × duration
@@ -44,7 +60,7 @@ error    = abs(recorded − required) / (mass × 9.81 × duration)
 
 [hold.csv](hold.csv) contains the vertical center of mass position in metres, combined upward jaw load in newtons, support flag and obstacle load. Backward differences of positions at steps 839–840 and 989–990 estimate the two velocities. The 150 loads at steps 841 through 990 cover the interval from 1.40 s to 1.65 s. Including step 840 in the sum would count an extra interval.
 
-The normalized mismatch is 9.383 against a limit of 0.200. This is a dynamic balance check. The separate static force test was unscored because acceleration exceeded its limit. The calculation identifies an inconsistency without isolating its cause.
+The normalized mismatch is 9.383 against a limit of 0.200. The factor of 9.99 in the film is a different quantity, recorded impulse divided by required impulse. The separate static force test was unscored because acceleration exceeded its limit. The calculation identifies an inconsistency without isolating its cause.
 
 ## Data scope
 

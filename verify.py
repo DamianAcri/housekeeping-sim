@@ -36,6 +36,28 @@ def impulse(rows):
     return required, measured, abs(measured - required) / weight_impulse
 
 
+def lost_grasps(rows):
+    """Match by experimental setting, since the fine study is a subset."""
+    coarse = {r["case"]: r for r in rows if r["study"] == "coarse"}
+    lost = []
+    for fine in rows:
+        if fine["study"] != "fine":
+            continue
+        case = fine["case"]
+        if case not in coarse:
+            raise ValueError(f"No coarse match for case {case}")
+        for sample in (coarse[case], fine):
+            if (
+                sample["execution"] != "completed"
+                or sample["geometry_ok"] != "True"
+                or sample["grasp"] not in ("True", "False")
+            ):
+                raise ValueError(f"Unscored grasp in pair {case}")
+        if coarse[case]["grasp"] == "True" and fine["grasp"] == "False":
+            lost.append(case)
+    return lost
+
+
 def main():
     rows = read("cases.csv")
     for study, count in (("room", 6), ("check", 4), ("coarse", 18), ("fine", 7)):
@@ -46,6 +68,8 @@ def main():
         completed = sum(row["execution"] == "completed" for row in cases)
         print(f"{study:6}  {completed:2}/{count} completed    {passed:2}/{count} passed the task")
 
+    lost = lost_grasps(rows)
+    print(f"Grasps lost on refinement    {len(lost)}/7    cases {', '.join(lost)}")
     required, measured, error = impulse(read("hold.csv"))
     print(f"Required jaw impulse   {required:.6f} N s")
     print(f"Recorded jaw impulse   {measured:.6f} N s")
