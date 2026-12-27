@@ -2,28 +2,49 @@
 
 ## Reading the film
 
-The [45-second film](media/study.mp4) uses saved poses and physical samples. The playback speed varies by shot. The lower progress bar tracks the film. Times beside the experiment labels refer to the simulation.
+The [45-second film](media/study.mp4) replays recorded states. Times in the viewport are simulated seconds. The film changes playback speed and camera framing between shots.
 
-| Film time | What to look for |
-| --- | --- |
-| 00–05 s | The gripper closes on the hanging swatch. Orange dots mark loaded contacts. |
-| 05–16 s | In room case 2 the base pivots into the doorway and the arm approaches each yellow target. The [full route](media/route.gif) also shows the return. |
-| 16–24 s | On a separate bench, the preparation rail disengages. The jaws lift the cloth, hold it and open. The readout shows the combined vertical jaw force at the displayed step. |
-| 24–32 s | Two synchronized reference runs differ in mesh spacing. The wire overlay follows the recorded cloth vertices. |
-| 32–45 s | The plot accumulates jaw impulse over the last 150 physics steps of the reference hold. |
+| Film time | Recording | What to look for |
+| --- | --- | --- |
+| 00–16 s | Marker feedback | The gripper closes, the rail disengages and the wrist climbs. The blue curve flattens near the target and rises again after the jaws open. |
+| 16–31 s | Room case 2 | The base turns through the door. The four joint traces show two reaches and retractions before the return. |
+| 31–39 s | Reference pair | The two meshes follow identical commands. The wires show recorded triangle edges. |
+| 39–45 s | Reference hold | Two estimates of cumulative upward impulse diverge over 150 physics steps. |
 
 ## What the agents control
 
-The controller runs once per control interval. It receives a timestamped observation and returns a command. The environment checks the command, advances the state and records events. The evaluator reads additional state to decide whether the task succeeded. The camera has no effect on either loop.
+There are two entry points for an external agent. A **control policy** acts within an episode. A **research agent** chooses experiments between episodes. Neither needs a display. The screenshots come from the desktop replay tool.
 
 | | Room inspection | Cloth bench |
 | --- | --- | --- |
-| Policy | Geometric search, inverse kinematics and waypoint tracking | Prescribed jaw and wrist motion |
-| Observable state | Base pose, four joint angles, jaw gap, blocking geometry | Carriage and jaw positions, gap, material markers, contact count |
+| Controller shown | Geometric search, inverse kinematics and waypoint tracking | Marker feedback in the opening shot, prescribed motion in the reference pair |
+| Observable state | Base pose, four joint angles, jaw gap, blocking geometry | Carriage and jaw positions, gap, material markers, candidate contact count |
 | Command | Forward speed, yaw rate, joint targets and jaw gap | Horizontal and vertical offsets and jaw gap |
 | Evaluation | Target pose, collision checks and return to start | Lift, slip, bilateral contact, release, mesh integrity and force balance |
 
-Both environments expose an ideal 3 × 3 ray sensor for rigid shapes. It cannot see fabric. The built-in planner has access to the room model. The experiments use scripted policies with no learned perception or reinforcement learning.
+### One decision
+
+A Python policy receives a time-stamped observation. The environment checks its command, applies it for the control interval and records events. The evaluator has access to additional quantities such as reaction forces. Both environments include an ideal 3 × 3 ray sensor for rigid shapes. It cannot see fabric. The feedback controller reads a material marker directly. The room planner uses a known map.
+
+The opening run used a 600 Hz solver and a 120 Hz policy. At step 500 the observed marker height was 1.4389 m. The goal was 1.4650 m. The command at that boundary set the vertical wrist offset to 0.0615 m for steps 500 through 504. The reading at step 500 precedes the effect of this command.
+
+The control goal was relative to the initial marker height. The evaluator measured lift relative to the instant the rail came off. From 1.15 to 1.65 s, the minimum rise was 62.6 mm against a 50 mm threshold. Accumulated slip was 10.1 mm against a 15 mm limit. Both pads maintained pressure and the release passed. Mean vertical force was 3.36 N against a target of 0.353 N with 20% tolerance.
+
+I checked the saved controller against all 360 recorded decisions using the stored marker heights. This checks the policy and timing for one trajectory. The run is separate from the archived study and excluded from the CSVs.
+
+### Choosing a follow-up
+
+The study runner accepts a JSON experiment specification and returns a report per case. An agent can call the runner from Python, inspect the reports and submit a smaller follow-up study. This is the interface used by the private study script.
+
+```python
+from housekeeping_sim import sweep
+
+reports = sweep("studies/gripper.json", out="runs/gripper")
+for row in reports:
+    print(row["case"], row["execution_status"], row["physics_valid"], row["task_success"])
+```
+
+The selection rule below uses the task decisions and the experimental settings. Execution errors and unscored measurements remain visible in the reports. The demonstrated agents are deterministic programs. The study does not measure learned policy performance.
 
 ## Access and reach
 
@@ -60,7 +81,7 @@ error    = abs(recorded − required) / (mass × 9.81 × duration)
 
 [hold.csv](hold.csv) contains the vertical center of mass position in metres, combined upward jaw load in newtons, support flag and obstacle load. Backward differences of positions at steps 839–840 and 989–990 estimate the two velocities. The 150 loads at steps 841 through 990 cover the interval from 1.40 s to 1.65 s. Including step 840 in the sum would count an extra interval.
 
-The normalized mismatch is 9.383 against a limit of 0.200. The factor of 9.99 in the film is a different quantity, recorded impulse divided by required impulse. The separate static force test was unscored because acceleration exceeded its limit. The calculation identifies an inconsistency without isolating its cause.
+The normalized mismatch is 9.383 against a limit of 0.200. Dividing recorded impulse by required impulse gives a ratio of 9.99. In this archived reference run the static force test was unscored because acceleration exceeded its limit. The calculation identifies an inconsistency without isolating its cause.
 
 ## Data scope
 
@@ -72,4 +93,6 @@ The normalized mismatch is 9.383 against a limit of 0.200. The factor of 9.99 in
 - `release` records the end condition alone. A cloth that was never held can still fall clear.
 - `impulse_ok` records the momentum comparison. Blank fields are unavailable or inapplicable.
 
-The CSV lets readers recount the selected outcomes. Only the reference impulse has the underlying physical samples here. The GIF and screenshots were rendered from saved states with a later version of the desktop viewer. Integrating the same commands again on CUDA can give different trajectories, even with a fixed seed.
+The CSV lets readers recount the selected outcomes. Only the reference impulse has the underlying physical samples here. The replay uses a later version of the desktop viewer. Integrating the same commands again on CUDA can give different trajectories, even with a fixed seed.
+
+In a separate live repeatability check, two integrations of the same commands differed by 2.31 mm in slip, above the 1 mm limit. Replaying a trace reads the stored states directly. The download reproduces the selected calculations from those records.
