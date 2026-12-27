@@ -1,5 +1,7 @@
 # Housekeeping Sim
 
+I started this project to explore how a mobile robot could help hotel housekeepers change bed linen between guests. The first experiments look at whether a robot can reach the bed in a furnished room and whether a gripper can lift and release fabric.
+
 I built Housekeeping Sim to test robot controllers and automate experiments in mobile manipulation. A control agent drives the robot through a Python interface. A research agent submits batches of scenarios, reads the results and decides which failures to investigate. Both can run without opening the viewer.
 
 [Watch the 45-second replay](media/study.mp4) · [Download MP4](https://github.com/DamianAcri/housekeeping-sim/raw/refs/heads/main/media/study.mp4) · [Experiment notes](METHOD.md) · [Check the results](#check-the-results)
