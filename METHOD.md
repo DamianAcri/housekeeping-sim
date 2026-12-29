@@ -13,7 +13,15 @@ The [45-second film](media/study.mp4) replays recorded states. Times in the view
 
 ## What the agents control
 
-There are two entry points for an external agent. A **control policy** acts within an episode. A **research agent** chooses experiments between episodes. Neither needs a display. The screenshots come from the desktop replay tool.
+One Python function decides how to move the robot at each step. A separate
+script chooses which experiments to repeat after a batch finishes. Both run
+without a display. The screenshots come from the desktop replay tool.
+
+[![Cloth replay with recorded marker readings, the next wrist command and recorded control channels.](media/swatch.png)](media/study.mp4)
+
+In the opening shot, the controller tries to raise a marked point on the cloth
+by 65 mm. The blue curve shows how far it asks the wrist to move. The plot
+pairs each height reading with the next command.
 
 | | Room inspection | Cloth bench |
 | --- | --- | --- |
@@ -34,17 +42,11 @@ I checked the saved controller against all 360 recorded decisions using the stor
 
 ### Choosing a follow-up
 
-The study runner accepts a JSON experiment specification and returns a report per case. An agent can call the runner from Python, inspect the reports and submit a smaller follow-up study. This is the interface used by the private study script.
-
-```python
-from housekeeping_sim import sweep
-
-reports = sweep("studies/gripper.json", out="runs/gripper")
-for row in reports:
-    print(row["case"], row["execution_status"], row["physics_valid"], row["task_success"])
-```
-
-The selection rule below uses the task decisions and the experimental settings. Execution errors and unscored measurements remain visible in the reports. The demonstrated agents are deterministic programs. The study does not measure learned policy performance.
+For each group of settings the simulator saves a report. I used a Python
+script to check whether the simulation finished, whether the cloth stayed
+in the jaws and whether it came free in time. Those are separate checks.
+The selection rule below uses these reports to pick the next set of runs.
+The controller and the selection script use fixed rules. Neither uses a trained model.
 
 ## Access and reach
 
@@ -54,7 +56,7 @@ The evaluator checks the tool at control boundaries. The replay stores fewer pos
 
 ## Sensitivity to mesh spacing
 
-**Hypothesis.** Halving the mesh spacing will preserve the grasp decision for a fixed gripper and motion. The observable is whether the marked region stays raised with pressure on both pads and limited slip after the preparation support comes off.
+I wanted to know whether the same gripper motion would still hold the cloth if I halved the mesh spacing. Once the support comes off, the marked area has to stay raised, both pads must keep pressing on the cloth and the cloth must stay within the slip limit.
 
 The coarse study crossed three jaw widths, two lift durations and three triangulations. For refinement I selected the late release, its neighbors differing in one factor and a representative successful case. Matching case numbers in the two groups identify the same settings apart from mesh spacing.
 
@@ -82,6 +84,16 @@ error    = abs(recorded − required) / (mass × 9.81 × duration)
 [hold.csv](hold.csv) contains the vertical center of mass position in metres, combined upward jaw load in newtons, support flag and obstacle load. Backward differences of positions at steps 839–840 and 989–990 estimate the two velocities. The 150 loads at steps 841 through 990 cover the interval from 1.40 s to 1.65 s. Including step 840 in the sum would count an extra interval.
 
 The normalized mismatch is 9.383 against a limit of 0.200. Dividing recorded impulse by required impulse gives a ratio of 9.99. In this archived reference run the static force test was unscored because acceleration exceeded its limit. The calculation identifies an inconsistency without isolating its cause.
+
+### Replaying the force readings
+
+[replay_hold.py](replay_hold.py) uses the same 150 intervals. It treats the
+36 g cloth as a single mass moving vertically. Starting with the estimated
+velocity at step 840, it adds `(jaw_force / mass - 9.81) / 600` to the velocity
+at each step. Every 30 steps it compares the result with the velocity estimated
+from the last two positions. This calculation assumes the logged force is the
+total upward force from both jaws, in newtons. It cannot reproduce the cloth
+shape or the contacts between the fabric and the jaws.
 
 ## Data scope
 
